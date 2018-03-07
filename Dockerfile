@@ -65,8 +65,12 @@ LABEL org.opencontainers.image.title="Core Lightning" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.created="${CREATED}" \
-      org.opencontainers.image.source="https://github.com/ElementsProject/lightning" \
+      org.opencontainers.image.source="https://github.com/btcpayserver/lightning" \
       org.opencontainers.image.base.name="docker.io/library/debian:trixie-slim"
+
+RUN mkdir $LIGHTNINGD_DATA && \
+    mkdir $LIGHTNINGD_DATA/plugins && \
+    touch $LIGHTNINGD_DATA/config
 
 EXPOSE 9735 9835
 VOLUME ["/root/.lightning"]
