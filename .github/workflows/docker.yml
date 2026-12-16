@@ -5,19 +5,44 @@ on:
       - 'basedon-*'
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: [amd64, arm64, armhf]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Build static archive from the tagged fork
+        run: tools/reprobuild --version "${GITHUB_REF_NAME#basedon-}" build "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cln-${{ matrix.arch }}
+          path: release/clightning-*-static-${{ matrix.arch }}.tar.xz
+          if-no-files-found: error
+
   main:
+    needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cln-*
+          merge-multiple: true
+          path: release
+      - name: Fetch verified bitcoin-cli binaries
+        run: tools/reprobuild fetch
       -
         name: Set up QEMU
         uses: docker/setup-qemu-action@v3
       -
         name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-      -
-        name: Environment variables
-        run: env
       -
         name: Create images
         env:
@@ -26,9 +51,14 @@ jobs:
           DOCKERHUB_REPO: ${{ vars.DOCKERHUB_REPO }}
         shell: bash
         run: |
-          LATEST_TAG=${GITHUB_REF#refs/tags/}
-          LATEST_TAG=${LATEST_TAG:8} #trim "basedon-" from tag
+          version=${GITHUB_REF_NAME#basedon-}
+          source contrib/reprobuild/pins
           echo "$DOCKERHUB_PASS" | docker login -u "$DOCKERHUB_USER" --password-stdin
-          docker buildx create --use
-          DOCKER_BUILDX_OPTS="--platform linux/amd64,linux/arm64,linux/arm/v7 --push"
-          docker buildx build $DOCKER_BUILDX_OPTS -t $DOCKERHUB_REPO:$LATEST_TAG .
+          docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 \
+            --target lightningd \
+            --build-context release=release \
+            --build-context "bitcoin=release/cache/bitcoin-$BITCOIN_VERSION" \
+            --build-arg "VERSION=$version" \
+            --build-arg "REVISION=$GITHUB_SHA" \
+            --build-arg "CREATED=$(git show -s --format=%cI HEAD)" \
+            --push -t "$DOCKERHUB_REPO:$version" .
