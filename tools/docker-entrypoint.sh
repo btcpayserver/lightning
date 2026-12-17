@@ -116,6 +116,8 @@ fi
 
 RUNE_PATH="$LIGHTNINGD_DATA/rune.env"
 if [ -f "$RUNE_PATH" ]; then
+    # rune.env is generated at runtime in the data volume.
+    # shellcheck source=/dev/null
     source "$RUNE_PATH"
     matches=$(lightning-cli showrunes | jq --arg rune "$LIGHTNING_RUNE" --arg unique_id "$UNIQUE_ID" \
         '.runes[] | select(.rune == $rune and .unique_id == $unique_id)')
@@ -137,6 +139,7 @@ if ! [[ "$LIGHTNING_RUNE" ]]; then
         echo "LIGHTNING_RUNE=\"${LIGHTNING_RUNE}\"" > "$RUNE_PATH"
         echo "UNIQUE_ID=${UNIQUE_ID}" >> "$RUNE_PATH"
         echo "Rune created"
+        # shellcheck source=/dev/null
         source "$RUNE_PATH"
     fi
 fi
